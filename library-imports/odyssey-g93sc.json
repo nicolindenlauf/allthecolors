@@ -1,0 +1,12 @@
+{
+  "yourDisplay": {
+    "display": "bt2100-pq",
+    "overrides": {
+      "adoptedWhiteLuminance": 150,
+      "mediumWhiteLuminance": 1000,
+      "mediumWhiteChromaticity": [0.3134, 0.3291],
+      "mediumBlackLuminance": 0.001,
+      "colourGamut": { "red": [0.6826, 0.3066], "green": [0.2265, 0.7304], "blue": [0.1464, 0.0478] }
+    }
+  }
+}

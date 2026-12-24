@@ -1,0 +1,1516 @@
+{
+  "pipelines": {
+    "aces2": {
+      "name": "ACES 2.0 (inverse input)",
+      "working": "acescg",
+      "input": "aces2-inverse",
+      "output": "aces2",
+      "note": "ACEScg working, diffuse white at 203 cd/m². The seeds come in through ACES 2.0's inverse output transform for their own medium, so the output transform renders them as they were given; out through ACES 2.0's output transform (tonescale, chroma and gamut compression into the output's gamut).",
+      "cite": [{ "source": "acescg" }, { "source": "bt2408" }, { "source": "aces2" }]
+    },
+    "aces2-texture": {
+      "name": "ACES 2.0 (texture input)",
+      "working": "acescg",
+      "input": "colorimetric-unmapped",
+      "output": "aces2",
+      "note": "ACEScg working, diffuse white at 203 cd/m². The seeds come in as ACES configs bring in textures: their curve undone, their primaries converted, Bradford to the ACES white, their white at 1; out through ACES 2.0's output transform, which renders them darker and duller than given.",
+      "cite": [
+        { "source": "acescg" },
+        { "source": "ocioAcesConfig", "at": "sRGB Encoded Rec.709 (sRGB), the texture_paint role", "secondHand": true },
+        { "source": "aces2" }
+      ]
+    },
+    "icc": {
+      "name": "ICC colour management",
+      "working": "icc-pcs",
+      "input": "colorimetric-unmapped",
+      "output": "colorimetric-clip",
+      "note": "The ICC's profile connection space working, CIELAB on D50. The seeds come in, and the colours go out, by the relative colorimetric intent with black point compensation: Bradford to the PCS's D50 and back, no viewing condition compensated; out of the output's gamut, clipped.",
+      "cite": [
+        { "source": "icc", "at": "6.2.2, 6.3" },
+        { "source": "iccSrgbSpec", "at": "B.1, note: black point compensation as specified in ISO 18619" }
+      ]
+    },
+    "css4": {
+      "name": "CSS Color 4",
+      "working": "css-oklab",
+      "input": "colorimetric-unmapped",
+      "output": "colorimetric-css4",
+      "note": "As the web works: OKLab working, the space CSS mixes in unless told otherwise, on the sRGB display CSS's colours share. The seeds come in colorimetrically, D50's adapted by Bradford; the colours go out through CSS's gamut mapping.",
+      "cite": [{ "source": "css4Interpolation", "at": "Oklab, the default" }, { "source": "css4", "at": "10.10–10.12, 14.2" }]
+    },
+    "bt2408": {
+      "name": "BT.2408 HDR production",
+      "working": "bt2100-pq",
+      "input": "colorimetric-unmapped",
+      "output": "colorimetric-eetf",
+      "note": "HDR production as BT.2408 guides it: BT.2100 PQ working, diffuse white at 203 cd/m². SDR seeds come in display-referred, their white scaled to 203 cd/m² (×2.03 from 100), no OOTF adjusted; out through BT.2408's EETF down to the output display's peak.",
+      "cite": [
+        { "source": "bt2408", "at": "5.1.1–5.1.2: display-referred mapping of SDR into PQ" },
+        { "source": "bt2408", "at": "annex 5: the EETF" }
+      ]
+    },
+    "srgb-literal": {
+      "working": "srgb",
+      "input": "literal",
+      "output": "literal",
+      "note": "Lazy",
+      "cite": [{ "source": "iccSrgb" }, { "source": "icc", "at": "ICC-absolute colorimetric intent" }]
+    }
+  },
+  "generators": {
+    "bitrev-2": {
+      "name": "Bit reversal",
+      "note": "n's digits in the base, mirrored behind the point (van der Corput): in base 2 every hue in the middle of the largest gap (in a larger base, in it but not always at its middle). Perfect at a power of the base (2, 4, 8, 16, … hues in base 2; 3, 9, 27 in base 3), lopsided just after.",
+      "cite": [{ "source": "corput1935", "secondHand": true }, { "source": "faure2015" }],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: the others turn its hue." },
+          "params": {
+            "base": {
+              "value": 2,
+              "min": 2,
+              "max": 16,
+              "step": 1,
+              "note": "The base n's digits are written in (a whole number, 2 or more): N a power of it spaces the hues evenly."
+            }
+          }
+        },
+        "lines": [
+          "rotateHue(seed, bitrev(n, max(2, round(base))) * 360)"
+        ]
+      }
+    },
+    "two-seed-blend": {
+      "name": "Blend of two seeds",
+      "note": "Two seeds, N steps between them on a straight line in the working encoding (RGB, CIELAB or OKLab, as CSS Color 4 interpolates), spaced by a curve: seeds and parameters at work.",
+      "cite": [{ "source": "css4Interpolation" }, { "source": "fritsch1980" }],
+      "requires": [
+        {
+          "field": "colourModel",
+          "in": [
+            "rgb",
+            "lab",
+            "oklab"
+          ],
+          "reason": "CSS Color 4 interpolates component by component in a rectangular colour space (RGB, CIELAB, OKLab, XYZ): {colourModel=} isn't one",
+          "cite": [{ "source": "css4Interpolation", "at": "13.2–13.3" }]
+        }
+      ],
+      "formula": {
+        "declaration": {
+          "seeds": { "from": "Where the blend starts (n = 0).", "to": "Where it ends (n = N − 1)." },
+          "params": {
+            "curve": {
+              "value": [[0, 0], [1, 1]],
+              "note": "How the colours are spaced from one seed to the other: x is how far along the colours n is, y how far along the blend. The diagonal spaces them evenly."
+            }
+          }
+        },
+        "lines": [
+          "t = curve(N > 1 ? n / (N - 1) : 0)",
+          "channels(from) * (1 - t) + channels(to) * t"
+        ]
+      }
+    },
+    "equal-spacing": {
+      "name": "Equal spacing",
+      "note": "Reference: N hues 360°/N apart, as light and as colourful as the first, in a perceptually uniform space: Ihaka's way to colours balanced on one grey. All move when N changes. His own space is CIELUV (Zeileis et al.'s HCL); he names CIELAB too, and any other alike.",
+      "cite": [{ "source": "ihaka2003" }, { "source": "zeileis2009" }],
+      "requires": [
+        {
+          "field": "colourModel",
+          "in": [
+            "lab",
+            "lch",
+            "luv",
+            "lchuv",
+            "oklab",
+            "oklch",
+            "jzazbz",
+            "jzczhz",
+            "cam16"
+          ],
+          "reason": "Ihaka spaces hues in a perceptually uniform space, at one lightness and chroma: {colourModel=} isn't one with these three",
+          "cite": [{ "source": "ihaka2003", "at": "5, 6" }]
+        }
+      ],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: the others turn its hue." }
+        },
+        "lines": [
+          "rotateHue(seed, 360 n / N)"
+        ]
+      }
+    },
+    "exposure-ladder": {
+      "name": "Exposure ladder (HDR)",
+      "note": "Linear light, a fraction of a stop brighter each step: past the reference white into HDR, where the output DRT has to bring it in. Negative stops go down instead, into the shadows.",
+      "cite": [{ "source": "ocioExposure" }],
+      "requires": [
+        {
+          "field": "colourModel",
+          "in": [
+            "rgb"
+          ],
+          "reason": "It multiplies the working encoding's r, g and b: {colourModel=} isn't RGB",
+          "cite": [{ "source": "ocioExposure" }]
+        },
+        {
+          "field": "transferFunction",
+          "in": [
+            "linear"
+          ],
+          "reason": "Exposure multiplies linear light, as OpenColorIO's linear style does: {transferFunction=} isn't linear",
+          "cite": [{ "source": "ocioExposure", "at": "the linear style" }]
+        }
+      ],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: the others are it, brighter (darker, with negative stops)." },
+          "params": {
+            "stops": {
+              "value": 0.5,
+              "min": -2,
+              "max": 2,
+              "step": 0.05,
+              "note": "How much brighter each colour is than the one before, in stops (one stop: twice the light; a negative one: half)."
+            }
+          }
+        },
+        "lines": [
+          "[r, g, b] * 2^(n * stops)"
+        ]
+      }
+    },
+    "glasbey": {
+      "name": "Glasbey",
+      "note": "Glasbey et al.'s sequential search: the seed first, then each colour the one, of the display's cube (grid(k)), farthest from its nearest colour before it, in CIELAB as the display shows them.",
+      "cite": [{ "source": "glasbey2007" }],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: theirs is white, other colours possible, they say." },
+          "params": {
+            "k": {
+              "value": 16,
+              "min": 2,
+              "max": 40,
+              "step": 1,
+              "note": "Values a side of the display's cube searched, each sent as the code nearest it: theirs is every code of 8 bits (256); 16 is every 17th of those, their first five colours among them."
+            }
+          }
+        },
+        "lines": [
+          "n == 0 ? seed : farthest(grid(k), prev)"
+        ]
+      }
+    },
+    "golden-angle": {
+      "name": "Golden angle",
+      "note": "Each hue 137.508° past the previous one. Never more than three gap sizes; misses 180° at step two.",
+      "cite": [{ "source": "ravenstein1989" }, { "source": "ravenstein1988" }],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: the others turn its hue." }
+        },
+        "lines": [
+          "rotateHue(seed, n * 360 / phi^2)"
+        ]
+      }
+    },
+    "golden-two-levels": {
+      "name": "Golden angle, two lightness levels",
+      "note": "Changes a channel besides the hue: every second colour is darker in OKLab lightness by the drop.",
+      "cite": [{ "source": "ravenstein1989" }, { "source": "oklab" }],
+      "requires": [
+        {
+          "field": "colourModel",
+          "in": [
+            "oklab",
+            "oklch"
+          ],
+          "reason": "Its drop is in OKLab's lightness, OKLCh's too: {colourModel=} is neither",
+          "cite": [{ "source": "oklab" }]
+        }
+      ],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: the others turn its hue, every second one darker." },
+          "params": {
+            "drop": {
+              "value": 0.18,
+              "min": 0,
+              "max": 0.5,
+              "step": 0.01,
+              "note": "How much darker every second colour is, in OKLab lightness (1 is black to the reference white)."
+            }
+          }
+        },
+        "lines": [
+          "turned = channels(rotateHue(seed, n * 360 / phi^2))",
+          "turned - [mod(n, 2) * drop, 0, 0]"
+        ]
+      }
+    },
+    "log-sequence": {
+      "name": "Log sequence",
+      "note": "Splits the largest gap off-centre. Best possible long-run worst case (de Bruijn–Erdős), weaker first steps.",
+      "cite": [{ "source": "bruijnErdos1949" }],
+      "formula": {
+        "declaration": {
+          "seeds": { "seed": "The first colour: the others turn its hue." }
+        },
+        "lines": [
+          "rotateHue(seed, mod(log2(2n + 1), 1) * 360)"
+        ]
+      }
+    }
+  },
+  "functions": {
+    "argmax": {
+      "definition": [
+        "argmax(list, f)",
+        "values = map(list, g(x) = f(x))",
+        "best = max(values)",
+        "list[filter(1:size(values)[1], at(i) = values[i] == best)[1]]"
+      ],
+      "note": "The element of a list for which a function gives the most: argmax([1, -3, 2], g(x) = x^2) is −3. The first of several as good.",
+      "cite": [{ "source": "mathjs" }]
+    },
+    "bitrev": {
+      "definition": [
+        "bitrev(n, base)",
+        "digits = 0:ceil(log(n + 1, base))",
+        "sum(mod(floor(n ./ base .^ digits), base) ./ base .^ (digits + 1))"
+      ],
+      "note": "n's digits in the base, mirrored behind the point (van der Corput): 1, 2, 3, 4 in base 2 give 0.5, 0.25, 0.75, 0.125.",
+      "cite": [{ "source": "corput1935", "secondHand": true }, { "source": "faure2015" }]
+    },
+    "rotate-hue": {
+      "definition": "rotateHue(c, degrees) = withHue(c, hue(c) + degrees)",
+      "note": "A colour with its hue rotated by the angle, in its own encoding: whatever colour model a colour comes in, its hue turns (hue and withHue find it).",
+      "cite": [{ "source": "cie15", "at": "hue angle", "secondHand": true }]
+    }
+  },
+  "encodings": {
+    "srgb": {
+      "name": "sRGB",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "srgb",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "primaries"
+      },
+      "note": "The web's and most desktops' default: BT.709 primaries, the sRGB curve, an 80 cd/m² CRT in a dim office.",
+      "cite": [{ "source": "iccSrgb" }, { "source": "srgb", "secondHand": true }]
+    },
+    "sycc": {
+      "name": "sYCC",
+      "space": {
+        "colourModel": "ycbcr-bt601",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "srgb",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 1,
+        "colourGamut": "primaries"
+      },
+      "note": "What a JPEG picture stores: sRGB as BT.601's luma and colour differences, 8-bit full range, so it reaches beyond sRGB's gamut. The registry gives its CRT a 1 cd/m² black, sRGB's 0.2.",
+      "cite": [{ "source": "iccSycc" }, { "source": "iccSyccSpec" }]
+    },
+    "display-p3": {
+      "name": "Display P3",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "p3",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "srgb"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "primaries"
+      },
+      "note": "Apple's and CSS's wide-gamut SDR encoding: P3 primaries, D65, the sRGB curve, sRGB's viewing environment.",
+      "cite": [
+        { "source": "iccDisplayP3" },
+        { "source": "css4DisplayP3" },
+        {
+          "source": "resolve",
+          "verify": "Whether Resolve's P3-D65 is this encoding: its output is a 2.6 gamma, not the sRGB curve."
+        }
+      ]
+    },
+    "p3-d65-pq": {
+      "name": "P3-D65 PQ",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "p3",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 10000,
+        "transferFunction": "pq",
+        "digitalEncodingMethod": "int12-full"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 203 },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "What HDR films and series are mastered in: P3 primaries, D65, PQ. Neither its source nor PQ gives it a display: BT.2100's reference one stands in (1000 cd/m², a 5 cd/m² surround), its diffuse white at 203 cd/m².",
+      "cite": [
+        { "source": "colorInterop", "at": "pq_p3d65_display" },
+        { "source": "st2084" },
+        { "source": "bt2100", "at": "table 3: the reference viewing environment and display" },
+        { "source": "bt2408", "at": "HDR reference white" }
+      ]
+    },
+    "bt601-525": {
+      "name": "BT.601 (525 lines)",
+      "space": {
+        "colourModel": "ycbcr-bt601",
+        "primaries": "bt601-525",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "bt1886",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 100 },
+      "medium": { "mediumWhiteLuminance": 100, "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "Standard-definition television, 525 lines (NTSC): Y′CbCr of BT.601's 525-line primaries, D65, shown through BT.1886's EOTF on a 100 cd/m² display, as EBU Tech 3320 has studio monitors show SDTV. 10-bit narrow range (8-bit: the same codes over 4).",
+      "cite": [
+        { "source": "bt601", "at": "2.5.1–2.5.3, 2.6" },
+        { "source": "ebu3320", "at": "1.5.1, 1.5.4, 1.5.6: grade 1 monitors' white, EOTF and primaries" }
+      ]
+    },
+    "bt601-625": {
+      "name": "BT.601 (625 lines)",
+      "space": {
+        "colourModel": "ycbcr-bt601",
+        "primaries": "bt601-625",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "bt1886",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 100 },
+      "medium": { "mediumWhiteLuminance": 100, "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "Standard-definition television, 625 lines (PAL, SECAM): Y′CbCr of BT.601's 625-line primaries, D65, shown through BT.1886's EOTF on a 100 cd/m² display, as EBU Tech 3320 has studio monitors show SDTV. 10-bit narrow range (8-bit: the same codes over 4).",
+      "cite": [
+        { "source": "bt601", "at": "2.5.1–2.5.3, 2.6" },
+        { "source": "ebu3213" },
+        { "source": "ebu3320", "at": "1.5.1, 1.5.4, 1.5.6: grade 1 monitors' white, EOTF and primaries" }
+      ]
+    },
+    "bt709": {
+      "name": "BT.709",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "bt1886",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 100 },
+      "viewing": { "surround": 10, "ambientIlluminance": 10 },
+      "medium": { "mediumWhiteLuminance": 100, "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "HDTV: BT.709 primaries shown through BT.1886's EOTF on a 100 cd/m² display. Its surround (10 % of the white) and ambient light (10 lux) are BT.2035's.",
+      "cite": [{ "source": "iccBt709" }, { "source": "bt709" }, { "source": "bt1886" }, { "source": "bt2035" }]
+    },
+    "bt709-ycbcr": {
+      "name": "BT.709 Y′CbCr",
+      "space": {
+        "colourModel": "ycbcr-bt709",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "bt1886",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 100 },
+      "viewing": { "surround": 10, "ambientIlluminance": 10 },
+      "medium": { "mediumWhiteLuminance": 100, "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "HDTV as video carries it: BT.709's luma and colour differences of its R′G′B′, 10-bit narrow range; the rest as BT.709's.",
+      "cite": [{ "source": "bt709", "at": "3.2–3.4" }, { "source": "bt1886" }, { "source": "bt2035" }]
+    },
+    "bt709-gamma22": {
+      "name": "Gamma 2.2 BT.709",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "gamma22",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred" },
+      "medium": { "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "What many screens called sRGB are: its primaries through a plain 2.2 gamma, darker than the sRGB curve near black. The display's white is left to it.",
+      "cite": [{ "source": "colorInterop", "at": "g22_rec709_display" }]
+    },
+    "bt2020": {
+      "name": "BT.2020",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "bt1886",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred" },
+      "viewing": { "ambientIlluminance": 10 },
+      "medium": { "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "UHDTV in SDR: BT.2020 primaries through BT.1886's EOTF; the display's white is left to it.",
+      "cite": [{ "source": "iccBt2020" }, { "source": "bt2020" }, { "source": "bt1886" }]
+    },
+    "bt2020-ycbcr": {
+      "name": "BT.2020 Y′CbCr",
+      "space": {
+        "colourModel": "ycbcr-bt2020",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "bt1886",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred" },
+      "viewing": { "ambientIlluminance": 10 },
+      "medium": { "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "UHDTV in SDR as video carries it: BT.2020's non-constant-luminance luma and colour differences, 10-bit narrow range; the rest as BT.2020's.",
+      "cite": [{ "source": "bt2020", "at": "tables 4–5" }, { "source": "bt1886" }]
+    },
+    "dci-p3": {
+      "name": "DCI P3",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "p3",
+        "colourSpaceWhitePoint": "dci",
+        "colourSpaceWhiteLuminance": 48,
+        "transferFunction": "gamma26"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 48 },
+      "medium": { "mediumWhiteLuminance": 48, "mediumWhiteChromaticity": "dci", "colourGamut": "primaries" },
+      "note": "Digital cinema: P3 primaries with the DCI white, a 2.6 gamma, a 48 cd/m² projector.",
+      "cite": [{ "source": "iccDciP3" }, { "source": "rp431", "secondHand": true }]
+    },
+    "p3-d65-gamma26": {
+      "name": "P3-D65 gamma 2.6",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "p3",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 48,
+        "transferFunction": "gamma26",
+        "digitalEncodingMethod": "int12-full"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 48 },
+      "medium": { "mediumWhiteLuminance": 48, "mediumWhiteChromaticity": "d65", "colourGamut": "primaries" },
+      "note": "How grading suites often set up a cinema projector: DCI P3 on a D65 white, a 2.6 gamma, 48 cd/m².",
+      "cite": [{ "source": "colorInterop", "at": "g26_p3d65_display" }, { "source": "rp431", "secondHand": true }]
+    },
+    "dcdm": {
+      "name": "DCDM X′Y′Z′",
+      "space": {
+        "colourModel": "xyz",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "e",
+        "colourSpaceWhiteLuminance": 52.37,
+        "transferFunction": "dcdm",
+        "digitalEncodingMethod": "int12-full"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 48 },
+      "medium": {
+        "mediumWhiteLuminance": 48,
+        "mediumWhiteChromaticity": "dci",
+        "mediumBlackLuminance": 0.024,
+        "colourGamut": "p3"
+      },
+      "note": "Digital cinema's distribution master: CIE XYZ, absolute, each through a 2.6 gamma to 52.37 cd/m², 12 bits. Shown by DCI's reference projector: a 48 cd/m² white at the DCI white, at least P3's gamut, 2000:1 sequential contrast (a 0.024 cd/m² black).",
+      "cite": [
+        { "source": "dciDcss", "at": "v1.0, 3.2.1.4–3.2.1.7: the DCDM's colour encoding" },
+        { "source": "dciDcss", "at": "v1.0, 8.3.4, table 11: the reference projector's white, gamut and contrast" }
+      ]
+    },
+    "adobe-rgb": {
+      "name": "Adobe RGB (1998)",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "adobe-rgb",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 160,
+        "transferFunction": "adobe-rgb",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 160 },
+      "viewing": {
+        "imageBackground": 32,
+        "surround": 2,
+        "ambientIlluminance": 32,
+        "adaptedWhiteChromaticity": "d65",
+        "adaptedWhiteLuminance": 160
+      },
+      "medium": {
+        "mediumWhiteLuminance": 160,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.5557,
+        "colourGamut": "primaries"
+      },
+      "note": "Photography's wide-gamut SDR encoding: a greener green, a 2.2 power, a 160 cd/m² display.",
+      "cite": [{ "source": "iccAdobeRgb" }, { "source": "adobeRgb" }]
+    },
+    "eci-rgb": {
+      "name": "eciRGB v2",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt470m",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceWhiteLuminance": 160,
+        "transferFunction": "lstar",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 160 },
+      "viewing": {
+        "imageBackground": 32,
+        "surround": 2,
+        "ambientIlluminance": 32,
+        "adaptedWhiteChromaticity": "d50",
+        "adaptedWhiteLuminance": 160
+      },
+      "medium": {
+        "mediumWhiteLuminance": 160,
+        "mediumWhiteChromaticity": "d50",
+        "mediumBlackLuminance": 0.5,
+        "colourGamut": "primaries"
+      },
+      "note": "European prepress's working encoding: NTSC's 1953 primaries on D50, coded by CIELAB's lightness, so greys are evenly spaced.",
+      "cite": [{ "source": "iccEciRgb" }]
+    },
+    "romm-rgb": {
+      "name": "ROMM RGB",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "romm",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceWhiteLuminance": 142,
+        "transferFunction": "romm",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 142 },
+      "viewing": { "surround": 32, "ambientIlluminance": 503, "adaptedWhiteChromaticity": "d50", "adaptedWhiteLuminance": 160 },
+      "medium": {
+        "mediumWhiteLuminance": 142,
+        "mediumWhiteChromaticity": "d50",
+        "mediumBlackLuminance": 0.5,
+        "colourGamut": "primaries"
+      },
+      "note": "ProPhoto RGB: an extended-gamut encoding for print, D50, a 142 cd/m² reference medium viewed in a 503 lux room.",
+      "cite": [{ "source": "iccRommRgb" }, { "source": "iso22028_2", "secondHand": true }]
+    },
+    "bt2100-pq": {
+      "name": "BT.2100 PQ",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 10000,
+        "transferFunction": "pq",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 203 },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "HDR with absolute luminance: BT.2020 primaries, PQ, a 1000 cd/m² reference display in a 5 cd/m² surround, diffuse white at 203 cd/m².",
+      "cite": [
+        {
+          "source": "iccBt2100",
+          "verify": "The registry gives the display as at least 1000 cd/m² and its black as at most 0.005 cd/m²: these are those bounds."
+        },
+        { "source": "bt2100" },
+        { "source": "bt2408", "at": "HDR reference white" }
+      ]
+    },
+    "bt2100-pq-ycbcr": {
+      "name": "BT.2100 PQ Y′CbCr",
+      "space": {
+        "colourModel": "ycbcr-bt2020",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 10000,
+        "transferFunction": "pq",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 203 },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "BT.2100 PQ as video carries it: non-constant-luminance Y′C′BC′R of its R′G′B′, 10-bit narrow range; the rest as BT.2100 PQ's.",
+      "cite": [
+        { "source": "bt2100", "at": "tables 6 and 9" },
+        {
+          "source": "iccBt2100",
+          "verify": "The registry gives the display as at least 1000 cd/m² and its black as at most 0.005 cd/m²: these are those bounds."
+        },
+        { "source": "bt2408", "at": "HDR reference white" }
+      ]
+    },
+    "bt2100-pq-ictcp": {
+      "name": "BT.2100 PQ ICtCp",
+      "space": {
+        "colourModel": "ictcp",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 10000,
+        "transferFunction": "pq",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 203 },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "BT.2100 PQ as intensity and two chroma axes (table 7), 10-bit narrow range as its Y′C′BC′R; the rest as BT.2100 PQ's.",
+      "cite": [
+        { "source": "bt2100", "at": "tables 7 and 9" },
+        {
+          "source": "iccBt2100",
+          "verify": "The registry gives the display as at least 1000 cd/m² and its black as at most 0.005 cd/m²: these are those bounds."
+        },
+        { "source": "bt2408", "at": "HDR reference white" }
+      ]
+    },
+    "bt2100-hlg": {
+      "name": "BT.2100 HLG",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 1000,
+        "transferFunction": "hlg",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred" },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "HDR with relative luminance, as a 1000 cd/m² reference display shows it: 75 % signal is diffuse white, its adopted white left to HLG's lock (206.5 cd/m² with BT.2100's 0.005 cd/m² black, 203 with none).",
+      "cite": [
+        {
+          "source": "iccBt2100",
+          "verify": "The registry gives the display as at least 1000 cd/m² and its black as at most 0.005 cd/m²: these are those bounds."
+        },
+        { "source": "bt2100" },
+        {
+          "source": "bt2408",
+          "at": "HDR reference white",
+          "verify": "Whether BT.2408's 203 cd/m² for 75 % HLG assumes a black of 0: with BT.2100's black lift and 0.005 cd/m², the EOTF gives 206.5."
+        }
+      ]
+    },
+    "bt2100-hlg-ycbcr": {
+      "name": "BT.2100 HLG Y′CbCr",
+      "space": {
+        "colourModel": "ycbcr-bt2020",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 1000,
+        "transferFunction": "hlg",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred" },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "BT.2100 HLG as video carries it: non-constant-luminance Y′C′BC′R of its R′G′B′, 10-bit narrow range; the rest as BT.2100 HLG's.",
+      "cite": [
+        { "source": "bt2100", "at": "tables 6 and 9" },
+        {
+          "source": "iccBt2100",
+          "verify": "The registry gives the display as at least 1000 cd/m² and its black as at most 0.005 cd/m²: these are those bounds."
+        },
+        {
+          "source": "bt2408",
+          "at": "HDR reference white",
+          "verify": "Whether BT.2408's 203 cd/m² for 75 % HLG assumes a black of 0: with BT.2100's black lift and 0.005 cd/m², the EOTF gives 206.5."
+        }
+      ]
+    },
+    "bt2100-hlg-ictcp": {
+      "name": "BT.2100 HLG ICtCp",
+      "space": {
+        "colourModel": "ictcp-hlg",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 1000,
+        "transferFunction": "hlg",
+        "digitalEncodingMethod": "int10-narrow"
+      },
+      "state": { "imageState": "output-referred" },
+      "viewing": { "imageBackground": 5, "surround": 5 },
+      "medium": {
+        "mediumWhiteLuminance": 1000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.005,
+        "colourGamut": "primaries"
+      },
+      "note": "BT.2100 HLG as intensity and two chroma axes (table 7), 10-bit narrow range as its Y′C′BC′R; the rest as BT.2100 HLG's.",
+      "cite": [
+        { "source": "bt2100", "at": "tables 7 and 9" },
+        {
+          "source": "iccBt2100",
+          "verify": "The registry gives the display as at least 1000 cd/m² and its black as at most 0.005 cd/m²: these are those bounds."
+        },
+        {
+          "source": "bt2408",
+          "at": "HDR reference white",
+          "verify": "Whether BT.2408's 203 cd/m² for 75 % HLG assumes a black of 0: with BT.2100's black lift and 0.005 cd/m², the EOTF gives 206.5."
+        }
+      ]
+    },
+    "aces2065-1": {
+      "name": "ACES2065-1",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "ap0",
+        "colourSpaceWhitePoint": "aces",
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "half"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "ACES's archival encoding: linear scene light on AP0, half float.",
+      "cite": [{ "source": "aces2065" }, { "source": "openexr" }]
+    },
+    "acescg": {
+      "name": "ACEScg",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "ap1",
+        "colourSpaceWhitePoint": "aces",
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "ACES's working encoding for rendering and compositing: linear scene light on AP1. Stored as 16- or 32-bit float: here 32.",
+      "cite": [{ "source": "acescg" }]
+    },
+    "acescct": {
+      "name": "ACEScct",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "ap1",
+        "colourSpaceWhitePoint": "aces",
+        "transferFunction": "acescct",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "ACES's grading encoding: AP1 through the ACEScct log curve.",
+      "cite": [{ "source": "acescct" }]
+    },
+    "acescc": {
+      "name": "ACEScc",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "ap1",
+        "colourSpaceWhitePoint": "aces",
+        "transferFunction": "acescc",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "ACES's log grading encoding with no toe: AP1 through the ACEScc curve.",
+      "cite": [{ "source": "acescc" }]
+    },
+    "linear-rec709": {
+      "name": "Linear Rec.709",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "What most renderers and game engines work in: linear scene light on BT.709's primaries.",
+      "cite": [{ "source": "colorInterop", "at": "lin_rec709_scene" }]
+    },
+    "dwg-di": {
+      "name": "DaVinci Wide Gamut / Intermediate",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "dwg",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "di",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "DaVinci Resolve's working encoding: DaVinci Wide Gamut through DaVinci Intermediate, its diffuse white at 100 cd/m², as Blackmagic's table maps 100 nits to 1.0 (and 18 to 0.18, 0.336 in DaVinci Intermediate).",
+      "cite": [
+        { "source": "dwg", "at": "the table of input nits, linear values and DaVinci Intermediate's" },
+        { "source": "resolve" }
+      ]
+    },
+    "scrgb": {
+      "name": "scRGB",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "int16-scrgb"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Linear scene light on BT.709 primaries, from −0.5 to 7.4999, so it reaches beyond them: what Windows composites HDR in (as floats; here the standard's 16-bit integers).",
+      "cite": [{ "source": "iccScRgb" }]
+    },
+    "rimm-rgb": {
+      "name": "RIMM RGB",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "romm",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceWhiteLuminance": 15000,
+        "transferFunction": "rimm",
+        "digitalEncodingMethod": "int16"
+      },
+      "state": { "imageState": "scene-referred", "adoptedWhiteLuminance": 15000 },
+      "viewing": {
+        "surround": 3000,
+        "ambientIlluminance": 47124,
+        "adaptedWhiteChromaticity": "d50",
+        "adaptedWhiteLuminance": 15000
+      },
+      "note": "ROMM RGB's scene-referred sibling: ROMM primaries, D50, scene light up to twice a perfect white diffuser, in daylight.",
+      "cite": [{ "source": "iccRimmRgb" }]
+    },
+    "arri-logc3": {
+      "name": "ARRI LogC3 (EI 800)",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "awg3",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "logc3",
+        "digitalEncodingMethod": "int12-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "ARRI's ALEXA footage up to the ALEXA 35: ARRI Wide Gamut 3 through LogC3 at EI 800, its log value the code over the full range.",
+      "cite": [{ "source": "arriLogC3" }]
+    },
+    "arri-logc4": {
+      "name": "ARRI LogC4",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "awg4",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "logc4",
+        "digitalEncodingMethod": "int12-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "The ALEXA 35's footage: ARRI Wide Gamut 4 through LogC4, 12 bits (ARRI: 10 not for archival or interchange).",
+      "cite": [{ "source": "arriLogC4", "at": "4" }]
+    },
+    "sony-slog3": {
+      "name": "S-Log3 S-Gamut3",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "s-gamut3",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "slog3",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Sony's cinema footage: S-Gamut3 through S-Log3, 10-bit, always full range.",
+      "cite": [{ "source": "sonySlog3", "at": "FAQ: full range" }, { "source": "st2115", "at": "7" }]
+    },
+    "sony-slog3-cine": {
+      "name": "S-Log3 S-Gamut3.Cine",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "s-gamut3-cine",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "slog3",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Sony's cinema footage for grading towards DCI P3: S-Gamut3.Cine through S-Log3, 10-bit, always full range.",
+      "cite": [{ "source": "sonySlog3", "at": "FAQ: full range" }, { "source": "st2115", "at": "7" }]
+    },
+    "red-log3g10": {
+      "name": "RED Log3G10",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "rwg",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "log3g10",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "RED's footage as its IPP2 pipeline gives it: REDWideGamutRGB through Log3G10, as floats.",
+      "cite": [{ "source": "redLog3g10" }]
+    },
+    "canon-log2": {
+      "name": "Canon Log 2",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "cinema-gamut",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "canon-log2",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Canon's cinema footage: Cinema Gamut through Canon Log 2, full range.",
+      "cite": [{ "source": "canonLog", "at": "Q6: full range" }, { "source": "st2115", "at": "7" }]
+    },
+    "canon-log3": {
+      "name": "Canon Log 3",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "cinema-gamut",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "canon-log3",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Canon's cinema footage: Cinema Gamut through Canon Log 3, full range.",
+      "cite": [{ "source": "canonLog", "at": "Q6: full range" }, { "source": "st2115", "at": "7" }]
+    },
+    "panasonic-vlog": {
+      "name": "Panasonic V-Log",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "v-gamut",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "vlog",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Panasonic's cinema footage: V-Gamut through V-Log, 10-bit full range.",
+      "cite": [{ "source": "panasonicVlog", "at": "3.3, 4" }, { "source": "st2115", "at": "7" }]
+    },
+    "apple-log": {
+      "name": "Apple Log",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "apple-log",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "iPhone footage: BT.2020 primaries through Apple Log, 10-bit full range.",
+      "cite": [
+        { "source": "acesInput", "at": "apple: Apple Log on BT.2020 primaries", "secondHand": true },
+        { "source": "appleLog2", "at": "Apple Log's curve" }
+      ]
+    },
+    "apple-log2": {
+      "name": "Apple Log 2",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "apple-wide-gamut",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "apple-log",
+        "digitalEncodingMethod": "int10-full"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "iPhone footage since Apple Log 2: Apple Wide Gamut through Apple Log's curve, 10-bit full range.",
+      "cite": [{ "source": "appleLog2" }]
+    },
+    "icc-pcs": {
+      "name": "ICC PCS (CIELAB)",
+      "space": {
+        "colourModel": "lab",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceWhiteLuminance": 141.6,
+        "transferFunction": "none",
+        "digitalEncodingMethod": "int16"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 141.6 },
+      "viewing": { "imageBackground": 31.8, "surround": 31.8, "ambientIlluminance": 500 },
+      "medium": { "mediumWhiteLuminance": 141.6, "mediumWhiteChromaticity": "d50", "colourGamut": "romm" },
+      "note": "The ICC's profile connection space: CIELAB on D50, its 16-bit codes, relative to the medium's white. Its reference medium, an 89 % white (141.6 cd/m²) under ISO 3664's P2 (D50, 500 lx) in an average surround of 20 % grey (31.8 cd/m²). No primaries bound its gamut (the reference medium's, ISO 12640-3's, is a target the ICC asks transforms not to clip to): ROMM RGB's, the print encoding's (D50 too), stand in. The reference medium's black, 0.309 11 % (L* 3.1373), is the perceptual intent's aim, not the PCS's 0: L* 0 is no light.",
+      "cite": [
+        { "source": "icc", "at": "6.3.1–6.3.2: D50, media-relative colorimetry" },
+        { "source": "icc", "at": "6.3.3.2, 6.3.3.4: the perceptual reference medium and its viewing environment" },
+        { "source": "icc", "at": "6.3.4.2, tables 12–13: 16-bit PCSLAB" }
+      ]
+    },
+    "css-srgb-linear": {
+      "name": "CSS srgb-linear",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "primaries"
+      },
+      "note": "CSS Color 4's linear sRGB: sRGB's primaries and white, linear, on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4", "at": "10.3, srgb-linear" }]
+    },
+    "css-display-p3-linear": {
+      "name": "CSS display-p3-linear",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "p3",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "primaries"
+      },
+      "note": "CSS Color 4's linear Display P3: P3 primaries, D65, linear, on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4", "at": "10.5, display-p3-linear" }]
+    },
+    "css-xyz-d65": {
+      "name": "CSS xyz-d65",
+      "space": {
+        "colourModel": "xyz",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "bt709"
+      },
+      "note": "CSS Color 4's CIE XYZ relative to D65 (Y 1 the white), on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4", "at": "10.9, xyz-d65" }]
+    },
+    "css-xyz-d50": {
+      "name": "CSS xyz-d50",
+      "space": {
+        "colourModel": "xyz",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceAdaptation": "bradford",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "bt709"
+      },
+      "note": "CSS Color 4's CIE XYZ relative to D50 (Y 1 the white), adapted to it by Bradford, on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4", "at": "10.9, xyz-d50" }]
+    },
+    "css-lab": {
+      "name": "CSS lab()",
+      "space": {
+        "colourModel": "lab",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceAdaptation": "bradford",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "none",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "bt709"
+      },
+      "note": "CSS Color 4's lab(): CIELAB on D50, adapted to it by Bradford, on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4Lab", "at": "9.1, 9.3: lab()" }]
+    },
+    "css-lch": {
+      "name": "CSS lch()",
+      "space": {
+        "colourModel": "lch",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d50",
+        "colourSpaceAdaptation": "bradford",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "none",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "bt709"
+      },
+      "note": "CSS Color 4's lch(): CIELAB's polar form on D50, adapted to it by Bradford, on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4Lab", "at": "9.1, 9.3: lch()" }]
+    },
+    "css-oklab": {
+      "name": "CSS oklab()",
+      "space": {
+        "colourModel": "oklab",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "none",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "bt709"
+      },
+      "note": "CSS Color 4's oklab(), the space it mixes in unless told otherwise, on the sRGB display, which CSS's colours share.",
+      "cite": [
+        { "source": "css4", "at": "9.2, 9.4: oklab()" },
+        { "source": "css4Interpolation", "at": "Oklab, the space it mixes in unless told otherwise" }
+      ]
+    },
+    "css-oklch": {
+      "name": "CSS oklch()",
+      "space": {
+        "colourModel": "oklch",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 80,
+        "transferFunction": "none",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 80 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 80,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.2,
+        "colourGamut": "bt709"
+      },
+      "note": "CSS Color 4's oklch(): OKLab's polar form, on the sRGB display, which CSS's colours share.",
+      "cite": [{ "source": "css4", "at": "9.2, 9.4: oklch()" }]
+    },
+    "css-rec2100-linear": {
+      "name": "CSS rec2100-linear",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 203,
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 203 },
+      "medium": {
+        "mediumWhiteLuminance": 10000,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.001,
+        "colourGamut": "primaries"
+      },
+      "note": "CSS Color HDR's linear BT.2100: BT.2020 primaries, D65, linear display light, 1 the HDR reference white at 203 cd/m² (sRGB's white), up to a 10 000 cd/m² peak above a 0.001 cd/m² black.",
+      "cite": [{ "source": "csshdr", "at": "8.3, rec2100-linear" }, { "source": "bt2408", "at": "HDR reference white" }]
+    }
+  },
+  "conversions": {
+    "literal": {
+      "name": "Literal (nothing converted)",
+      "chromaticAdaptation": "none",
+      "appearance": "colorimetric",
+      "toneMapping": "absolute",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "Nothing converted: the light as it is, in absolute colorimetry. No white adapted, no viewing environment compensated, its luminance kept, no gamut mapped: what the encoding converted to can't hold goes to the nearest it does.",
+      "cite": [
+        {
+          "source": "icc",
+          "at": "ICC-absolute colorimetric intent",
+          "verify": "That the ICC-absolute colorimetric intent leaves in-gamut colours' colorimetry as it is, the source's white shown as itself, and what it does with colours beyond the destination's gamut."
+        },
+        { "source": "iso22028_1", "at": "3.1" }
+      ]
+    },
+    "relative-unmapped": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "cam16",
+      "toneMapping": "relative",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "Into the working encoding as the look is: the adopted white to its adopted white, the black to its black, between pictures the viewing environment compensated (CAM16), colours beyond its gamut kept as they are.",
+      "cite": [
+        { "source": "icc", "at": "media-relative colorimetric intent" },
+        { "source": "li2017", "at": "Appendix A (CAM16)" },
+        { "source": "iccSrgbSpec", "at": "B.1, note: black point compensation as specified in ISO 18619" },
+        { "source": "iso22028_1", "at": "3.8" }
+      ]
+    },
+    "colorimetric-unmapped": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "relative",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "The ICC's relative colorimetric intent with black point compensation, nothing mapped: the adopted white to the adopted white by Bradford, the black to the black, no viewing condition compensated, colours beyond the gamut kept as they are. As ACES configs bring textures in: their curve undone, their primaries converted, Bradford to the ACES white.",
+      "cite": [
+        { "source": "icc", "at": "media-relative colorimetric intent" },
+        { "source": "iccSrgbSpec", "at": "B.1, note: black point compensation as specified in ISO 18619" },
+        {
+          "source": "ocioAcesConfig",
+          "at": "sRGB Encoded Rec.709 (sRGB), the texture_paint role: UTILITY - ACES-AP0_to_CIE-XYZ-D65_BFD",
+          "secondHand": true
+        },
+        { "source": "iso22028_1", "at": "3.8" }
+      ]
+    },
+    "relative-clip": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "cam16",
+      "toneMapping": "relative",
+      "gamutMapping": "clip",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "Relative to the adopted white, the black to the black, between pictures the viewing environment compensated (CAM16), each channel clipped to the gamut: as a display without gamut mapping shows it.",
+      "cite": [
+        { "source": "icc", "at": "media-relative colorimetric intent" },
+        { "source": "li2017", "at": "Appendix A (CAM16)" },
+        { "source": "iccSrgbSpec", "at": "B.1, note: black point compensation as specified in ISO 18619" },
+        { "source": "css4", "at": "14.1.1, clipping" }
+      ]
+    },
+    "colorimetric-clip": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "relative",
+      "gamutMapping": "clip",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "The ICC's relative colorimetric intent with black point compensation: the adopted white to the adopted white by Bradford, the black to the black, no viewing condition compensated, each channel clipped to the gamut.",
+      "cite": [
+        { "source": "icc", "at": "6.2.2: media-relative colorimetric intent" },
+        { "source": "iccSrgbSpec", "at": "B.1, note: black point compensation as specified in ISO 18619" },
+        { "source": "css4", "at": "14.1.1, clipping" }
+      ]
+    },
+    "relative-css4": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "cam16",
+      "toneMapping": "relative",
+      "gamutMapping": "css4",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "Relative to the adopted white, the black to the black, between pictures the viewing environment compensated (CAM16), into the gamut by CSS Color 4's gamut mapping: as the web maps a colour a screen can't show.",
+      "cite": [
+        { "source": "icc", "at": "media-relative colorimetric intent" },
+        { "source": "li2017", "at": "Appendix A (CAM16)" },
+        { "source": "iccSrgbSpec", "at": "B.1, note: black point compensation as specified in ISO 18619" },
+        { "source": "css4", "at": "14.2.1–14.2.2, Binary Search Gamut Mapping with Local MINDE" }
+      ]
+    },
+    "colorimetric-css4": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "relative",
+      "gamutMapping": "css4",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "As CSS Color 4 converts: the white to the white by Bradford, nothing else of the look changed, into the gamut by its gamut mapping.",
+      "cite": [
+        { "source": "css4", "at": "10.10–10.12: converting between its spaces, D50 and D65 by linear Bradford" },
+        { "source": "css4", "at": "14.2.1–14.2.2, Binary Search Gamut Mapping with Local MINDE" }
+      ]
+    },
+    "eetf-css4": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "cam16",
+      "toneMapping": "eetf",
+      "gamutMapping": "css4",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "BT.2408's EETF from the peak converted from (a scene's: the scene's peak) down to the medium's white, between pictures the viewing environment compensated first (CAM16), then CSS Color 4's gamut mapping.",
+      "cite": [
+        { "source": "bt2408", "at": "annex 5" },
+        { "source": "li2017", "at": "Appendix A (CAM16)" },
+        { "source": "css4", "at": "14.2.1–14.2.2, Binary Search Gamut Mapping with Local MINDE" }
+      ]
+    },
+    "colorimetric-eetf": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "eetf",
+      "gamutMapping": "clip",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "BT.2408's EETF from the peak converted from (a scene's: the scene's peak) down to the display's white, the white to the white by Bradford, no viewing condition compensated, each channel clipped to the gamut, as the display would.",
+      "cite": [{ "source": "bt2408", "at": "annex 5" }, { "source": "css4", "at": "14.1.1, clipping" }]
+    },
+    "bt2446a": {
+      "name": "BT.2446 method A",
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "bt2446a",
+      "gamutMapping": "bt2407",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "BT.2446's method A from an HDR display to an SDR one (graded content), then BT.2407's soft clip from BT.2020 into the SDR gamut, as the report suggests.",
+      "cite": [{ "source": "bt2446", "at": "4.1" }, { "source": "bt2407", "at": "annex 5" }]
+    },
+    "bt2446a-inverse": {
+      "name": "BT.2446 method A, inverse",
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "bt2446a-inverse",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "BT.2446's method A inverse, from an SDR display to an HDR one; BT.709 colours land within BT.2020 as they are.",
+      "cite": [{ "source": "bt2446", "at": "4.2" }]
+    },
+    "bt2446c": {
+      "name": "BT.2446 method C",
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "bt2446c",
+      "gamutMapping": "bt2407",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "BT.2446's method C from an HDR display to an SDR one (live broadcast), then BT.2407's soft clip from BT.2020 into the SDR gamut, as the report suggests.",
+      "cite": [{ "source": "bt2446", "at": "6.1" }, { "source": "bt2407", "at": "annex 5" }]
+    },
+    "bt2446c-inverse": {
+      "name": "BT.2446 method C, inverse",
+      "chromaticAdaptation": "bradford",
+      "appearance": "colorimetric",
+      "toneMapping": "bt2446c-inverse",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "BT.2446's method C undone, from an SDR display to an HDR one, its mathematical inverse.",
+      "cite": [{ "source": "bt2446", "at": "6.2" }]
+    },
+    "aces2": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "cam16",
+      "toneMapping": "aces2",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "ACES 2.0's output transform: its rendering performs tone mapping, gamut mapping and the chromatic adaptation, for the medium converted to.",
+      "cite": [{ "source": "aces2" }]
+    },
+    "aces2-inverse": {
+      "chromaticAdaptation": "bradford",
+      "appearance": "cam16",
+      "toneMapping": "aces2-inverse",
+      "gamutMapping": "keep",
+      "blackPoint": "compensated",
+      "scenePeak": 1000,
+      "crosstalk": 0,
+      "note": "ACES 2.0's output transform undone: a picture as the scene-referred values ACES 2.0 renders to it on the medium it was made for. Its inverse performs tone mapping, gamut mapping and the chromatic adaptation.",
+      "cite": [{ "source": "aces2" }]
+    }
+  },
+  "diagrams": {
+    "hue-wheel": {
+      "type": "wheel",
+      "settings": { "backdrop": "palette" },
+      "note": "Each colour's hue, in the colour model the palette came out in, inside a ring of every hue at its angle.",
+      "cite": [
+        { "source": "cie15", "at": "CIELAB and CIELUV hue angles", "secondHand": true },
+        { "source": "css4Hsl" },
+        { "source": "bt2100", "at": "table 7" }
+      ]
+    },
+    "cie-1931": {
+      "type": "chromaticity",
+      "settings": { "projection": "xy", "backdrop": "palette" },
+      "note": "Each colour's chromaticity, among the output's gamut and primaries.",
+      "cite": [{ "source": "cie15", "secondHand": true }, { "source": "locus" }]
+    },
+    "volume-itp": {
+      "type": "volume",
+      "settings": { "space": "itp" },
+      "note": "Each colour in three dimensions, brightness too, among the solids of the output's gamut and primaries and your display: in ITP, where a distance is ΔE ITP. Drag to turn it, scroll to zoom.",
+      "cite": [{ "source": "bt2124" }, { "source": "bt2100" }]
+    }
+  },
+  "views": {
+    "0": { "generator": "glasbey", "pipeline": "aces2", "output": "srgb" }
+  }
+}

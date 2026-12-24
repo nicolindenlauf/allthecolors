@@ -1,0 +1,13 @@
+# The app, static, served by nginx. This file and a .env beside it are all a server needs: with
+# BUILD_CONTEXT a Git URL, it builds from the repository (see .env.example).
+name: allthecolors
+
+services:
+  app:
+    container_name: allthecolors
+    build:
+      context: ${BUILD_CONTEXT:-.}
+      dockerfile: Dockerfile
+    ports:
+      - "${APP_PORT:-5310}:80"
+    restart: unless-stopped

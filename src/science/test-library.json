@@ -1,0 +1,148 @@
+{
+  "pipelines": {
+    "sdr-srgb": {
+      "name": "SDR · sRGB",
+      "working": "dwg-di",
+      "input": "relative-unmapped",
+      "output": "relative-css4",
+      "note": "DaVinci WG / Intermediate working (its white at 100 cd/m²); out relative to the output's white, CSS Color 4 gamut mapping.",
+      "cite": [{ "source": "dwg" }, { "source": "css4" }]
+    },
+    "sdr-rec709": {
+      "name": "SDR · Rec. 709 (BT.1886)",
+      "working": "dwg-di",
+      "input": "relative-unmapped",
+      "output": "relative-clip",
+      "note": "Broadcast SDR: out relative to the output's white, clipped.",
+      "cite": [{ "source": "dwg" }, { "source": "bt709" }, { "source": "bt1886" }]
+    },
+    "sdr-oklch": {
+      "name": "SDR · OKLCh working",
+      "working": "oklch-scene",
+      "input": "relative-unmapped",
+      "output": "relative-css4",
+      "note": "OKLCh working (its white at 100 cd/m²), for formulas reading OKLCh; out relative to the output's white, CSS Color 4 gamut mapping.",
+      "cite": [{ "source": "oklab" }, { "source": "css4" }]
+    },
+    "sdr-lchuv": {
+      "name": "SDR · CIE LCh(uv) working",
+      "working": "lchuv-scene",
+      "input": "relative-unmapped",
+      "output": "relative-css4",
+      "note": "CIE LCh(uv) working (Zeileis et al.'s HCL, its white at 100 cd/m²), for formulas spacing hues in it; out relative to the output's white, CSS Color 4 gamut mapping.",
+      "cite": [{ "source": "zeileis2009" }, { "source": "css4" }]
+    },
+    "hdr-pq-1000-dwg": {
+      "name": "HDR · DaVinci WG/Intermediate · BT.2408 EETF",
+      "working": "dwg-di-203",
+      "input": "relative-unmapped",
+      "output": "eetf-css4",
+      "note": "Diffuse white at 203 cd/m² (BT.2408), DWG/DI working up to 1000 cd/m², its EETF to the output's medium, CSS Color 4 gamut mapping.",
+      "cite": [{ "source": "dwg" }, { "source": "bt2408" }, { "source": "css4" }]
+    },
+    "hdr-ictcp-hlg": {
+      "name": "HDR · ICtCp HLG · BT.2408 EETF",
+      "working": "ictcp-hlg-scene",
+      "input": "relative-unmapped",
+      "output": "eetf-css4",
+      "note": "ICtCp through HLG working, diffuse white at 203 cd/m² (BT.2408), for formulas turning Ct and Cp; its EETF to the output's medium, CSS Color 4 gamut mapping.",
+      "cite": [{ "source": "bt2100" }, { "source": "bt2408" }, { "source": "css4" }]
+    }
+  },
+  "encodings": {
+    "srgb-monitor": {
+      "name": "sRGB monitor (SDR, 100 cd/m²)",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt709",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "srgb",
+        "digitalEncodingMethod": "int8"
+      },
+      "state": { "imageState": "output-referred", "adoptedWhiteLuminance": 100 },
+      "viewing": { "imageBackground": 16, "surround": 4.1, "ambientIlluminance": 64 },
+      "medium": {
+        "mediumWhiteLuminance": 100,
+        "mediumWhiteChromaticity": "d65",
+        "mediumBlackLuminance": 0.1,
+        "colourGamut": "primaries"
+      },
+      "note": "A typical SDR LCD: sRGB, its white at 100 cd/m², 1000:1.",
+      "cite": [{ "source": "iccSrgb" }, { "source": "srgb", "secondHand": true }]
+    },
+    "dwg-di-203": {
+      "name": "DaVinci Wide Gamut / Intermediate, white at 203 cd/m²",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "dwg",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 203,
+        "transferFunction": "di",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "DaVinci Wide Gamut / Intermediate with its diffuse white at BT.2408's HDR reference white, 203 cd/m², for HDR output: the same numbers as at 100 cd/m², other light.",
+      "cite": [{ "source": "dwg" }, { "source": "bt2408", "at": "HDR reference white" }]
+    },
+    "bt2020-linear": {
+      "name": "BT.2020 linear",
+      "space": {
+        "colourModel": "rgb",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "transferFunction": "linear",
+        "digitalEncodingMethod": "continuous"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Linear scene light on BT.2020 primaries: not a registered encoding, the app's plain linear working option.",
+      "cite": [{ "source": "bt2020" }]
+    },
+    "oklch-scene": {
+      "name": "OKLCh, scene-referred",
+      "space": {
+        "colourModel": "oklch",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "none"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Scene light as OKLCh's lightness, chroma and hue, relative to a D65 white at 100 cd/m²: a working encoding for formulas reading OKLCh.",
+      "cite": [{ "source": "oklab" }, { "source": "iso22028_1", "at": "3.25" }]
+    },
+    "lchuv-scene": {
+      "name": "CIE LCh(uv), scene-referred",
+      "space": {
+        "colourModel": "lchuv",
+        "primaries": "none",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 100,
+        "transferFunction": "none"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Scene light as CIELUV's polar coordinates (Zeileis et al.'s HCL), relative to a D65 white at 100 cd/m²: a working encoding for formulas spacing hues in HCL.",
+      "cite": [
+        { "source": "zeileis2009", "at": "§3" },
+        { "source": "iso22028_1", "at": "3.25" }
+      ]
+    },
+    "ictcp-hlg-scene": {
+      "name": "ICtCp HLG, scene-referred",
+      "space": {
+        "colourModel": "ictcp-hlg",
+        "primaries": "bt2020",
+        "colourSpaceWhitePoint": "d65",
+        "colourSpaceWhiteLuminance": 203,
+        "transferFunction": "hlg",
+        "digitalEncodingMethod": "float32"
+      },
+      "state": { "imageState": "scene-referred" },
+      "note": "Scene light as BT.2100's ICtCp through HLG, its diffuse white at BT.2408's HDR reference white (203 cd/m²; an 18% grey card at I 0.38, as BT.2408's): a working encoding for formulas turning Ct and Cp.",
+      "cite": [
+        { "source": "bt2100", "at": "table 7" },
+        { "source": "bt2408", "at": "table 1, HDR reference white" }
+      ]
+    }
+  }
+}

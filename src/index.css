@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+/* A grading suite's neutral grey ground, so colours are judged against no colour; light or dark as
+   the system is. Static: the arrows (App.tsx) read --color-arrow, --color-arrow-time and --color-bg
+   from script, where Tailwind can't see them used. */
+@theme static {
+  --color-bg: light-dark(#d8d8d5, #1d1e20);
+  --color-panel: light-dark(#e6e6e3, #26282b);
+  --color-panel-2: light-dark(#f1f1ef, #2e3034);
+  --color-line: light-dark(#b9b9b5, #3a3d42);
+  --color-ink: light-dark(#1c1d1f, #e4e4e1);
+  --color-muted: light-dark(#5d5f63, #9a9ca1);
+  /* What you enter, and what is calculated. */
+  --color-in: light-dark(#c0124a, #ff5c8a);
+  --color-fn: light-dark(#0a6aa0, #7cc8f5);
+  --color-arrow: light-dark(#6a3fd0, #b39cff);
+  --color-arrow-time: light-dark(#b45309, #f5a524);
+  /* ΔE ITP: below 1, below 5, beyond. */
+  --color-ok: light-dark(#17803d, #5fd38a);
+  --color-near: light-dark(#a16207, #f2c14e);
+  --color-far: light-dark(#b42318, #ff7a6b);
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
+}
+
+@layer base {
+  /* Swatches may use the screen's full HDR range (CSS Color HDR's dynamic-range-limit). */
+  :root {
+    color-scheme: dark light;
+    dynamic-range-limit: no-limit;
+  }
+  body {
+    @apply bg-bg font-sans text-sm/snug text-ink;
+  }
+  /* Every scrollbar, the page's too: slim, 6px, its thumb alone, no track or arrows (where a browser can't
+     be told so, its own thin one). */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: var(--color-line);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-muted);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-line) transparent;
+    }
+  }
+  a {
+    @apply text-fn hover:underline;
+  }
+  /* Every control looks the same wherever it is drawn; a utility on one changes it. A field boxed
+     with what it is in (a number and its unit) is one control: the box looks as any, the field in it
+     bare, focused as the box. */
+  button,
+  select,
+  textarea,
+  input:where(:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])),
+  .boxed {
+    @apply rounded-md border border-line bg-panel-2 px-2 py-0.5;
+  }
+  .boxed {
+    @apply flex items-center gap-1;
+    &:has(> :focus-visible) {
+      outline: auto;
+    }
+    & > input {
+      @apply min-w-0 flex-1 border-0 bg-transparent p-0 outline-none;
+    }
+  }
+  button {
+    @apply cursor-pointer enabled:hover:border-arrow disabled:cursor-default disabled:opacity-40;
+  }
+  input[type="range"],
+  input[type="checkbox"] {
+    accent-color: var(--color-arrow);
+  }
+  code,
+  pre,
+  kbd {
+    @apply font-mono text-[12.5px];
+  }
+  summary {
+    @apply cursor-pointer;
+  }
+}
+
+/* Where a link on the page went (ui/entry.tsx, goTo): highlighted on arriving, then faded out. */
+@keyframes flash {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--color-arrow) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@utility flash {
+  animation: flash 1.8s ease-out;
+}
+
+/* Hatched: a colour that can't be drawn, wherever it would be (a swatch, a seed's track; the diagrams'
+   canvases paint the same, diagram.tsx hatchIn), or one that isn't a colour. */
+:root {
+  --hatch-gap: 3px;
+  --hatch-line: 1px;
+  --hatch-strength: 0.25;
+}
+@utility hatched {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 var(--hatch-gap),
+    rgb(from var(--color-ink) r g b / var(--hatch-strength)) var(--hatch-gap) calc(var(--hatch-gap) + var(--hatch-line))
+  );
+}
+@utility hatched-far {
+  background-image: repeating-linear-gradient(45deg, var(--color-far) 0 3px, transparent 3px 6px);
+}
+/* Under a seed's track: where your display conversion changes it (dotted), and where the view's
+   conversions do (dashed). */
+@utility dotted-line {
+  background-image: repeating-linear-gradient(90deg, var(--color-ink) 0 3px, transparent 3px 5px);
+}
+@utility dashed-line {
+  background-image: repeating-linear-gradient(90deg, var(--color-arrow) 0 7px, transparent 7px 10px);
+}

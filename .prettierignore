@@ -1,0 +1,6 @@
+# Written by the app's export (src/library/file-text.ts): file.test.ts holds it to that text.
+src/library/defaults.json
+# A table to read: a value and what comes of it on a line, which Prettier spreads over seven.
+src/science/reference-values.json
+# Written by pnpm.
+pnpm-lock.yaml
