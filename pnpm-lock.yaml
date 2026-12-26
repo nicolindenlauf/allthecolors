@@ -213,8 +213,8 @@ importers:
   .:
     dependencies:
       '@nico.lindenlauf/corollary':
-        specifier: ^0.3.0
-        version: 0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.3.1
+        version: 0.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nico.lindenlauf/tare':
         specifier: ^0.2.0
         version: 0.2.0(react@19.3.1)
@@ -293,8 +293,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@nico.lindenlauf/corollary@0.3.0':
-    resolution: {integrity: sha512-WSnlAQt/Igx4Idb5DiDCexc3NiRP4CtWdiTETM7LmWVQjMq/Yu2OACmW86pA6/mTUC7i5pSM/rqW1XIQGQ+G8Q==}
+  '@nico.lindenlauf/corollary@0.3.1':
+    resolution: {integrity: sha512-SKPq81hQCIzdGLFZBqOZbg4+dBuPOnsRr8ePXy7n0sh0lPUwtshoQ9OZMkmUN+WFrJ4Uq5jZIHohIwOItOl/7A==}
     peerDependencies:
       react: ^19.3.1
 
@@ -1087,7 +1087,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@nico.lindenlauf/corollary@0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@nico.lindenlauf/corollary@0.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/query-core': 5.105.2
       '@tanstack/react-virtual': 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

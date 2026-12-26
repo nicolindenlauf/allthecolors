@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@nico.lindenlauf/corollary": "^0.3.0",
+    "@nico.lindenlauf/corollary": "^0.3.1",
     "@nico.lindenlauf/tare": "^0.2.0",
     "colorjs.io": "^0.7.1",
     "katex": "^0.19.1",
